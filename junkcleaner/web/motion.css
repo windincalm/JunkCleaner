@@ -1,0 +1,534 @@
+/* ============================================================
+   JunkCleaner · motion.css — 微交互动效层（纯 CSS，无 JS）
+   ------------------------------------------------------------
+   叠加在 styles.css 之后加载：只写 transform / opacity / box-shadow /
+   background / border-color，不改尺寸、不写 position 偏移、不动颜色变量。
+   全部规则包在 prefers-reduced-motion: no-preference 里；
+   reduce 分支只保留 opacity。
+   曲线统一两把：弹簧 cubic-bezier(.34,1.56,.64,1)（Dock 回弹）
+                 出图 cubic-bezier(.22,.61,.36,1)（位移淡入）
+   ============================================================ */
+
+@media (prefers-reduced-motion: no-preference) {
+
+/* ==== A. 卡片 ==== */
+
+/* A1 · hover 抬起：-3px + 1.006 放大，阴影 0 1px 2px → 0 8px 24px，边框转蓝 */
+.card {
+  position: relative;
+  transition:
+    transform 260ms cubic-bezier(.34, 1.56, .64, 1),
+    box-shadow 200ms ease,
+    border-color 180ms ease;
+}
+
+.card:hover {
+  transform: translateY(-3px) scale(1.006);
+  box-shadow: 0 8px 24px rgba(0,0,0,.08);
+  border-color: rgba(0, 149, 246, .35);
+  z-index: 2;
+}
+
+/* A3 · 相邻推挤：后一张（+ 选择器）与前一张（:has）各下压 1px、缩 0.998 */
+.card:hover + .card,
+.card:has(+ .card:hover) {
+  transform: translateY(1px) scale(.998);
+}
+
+/* A2 · 图标放大 1.16 + 逆时针 2°，同一把弹簧曲线，鼠标一过就"顶"起来 */
+.card .cat-icon {
+  transform-origin: 50% 55%;
+  transition:
+    transform 260ms cubic-bezier(.34, 1.56, .64, 1),
+    box-shadow 200ms ease;
+}
+
+.card:hover .cat-icon {
+  transform: scale(1.16) rotate(-2deg);
+  box-shadow: 0 4px 12px rgba(0,0,0,.16);
+}
+
+/* A4 · 离开回弹靠的就是 .card 上那条 260ms 的弹簧 transition，无额外规则 */
+
+/* ==== B. 勾选圆点 ==== */
+
+/* B5 · hover 1.12 + 未选中的 #DBDBDB 边框转蓝；已选 / 半选 / 禁用圆点不放大 */
+.tick {
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    transform 160ms cubic-bezier(.34, 1.56, .64, 1);
+}
+
+.tick:not(.on):not(.part):not(.off):not([aria-disabled="true"]):hover {
+  transform: scale(1.12);
+  border-color: var(--blue);
+}
+
+/* B6 · 选中弹一下：1 → 1.25 → 1，220ms（.part 半选同款） */
+.tick.on,
+.tick.part {
+  animation: tick-pop 220ms cubic-bezier(.34, 1.56, .64, 1);
+}
+
+.tick.on:hover,
+.tick.part:hover {
+  transform: scale(1.04);
+}
+
+/* B7 · 按下 0.9，80ms 抢在 hover 前面收 */
+.tick:active,
+.tick.on:active,
+.tick.part:active,
+.tick.on:hover:active {
+  transform: scale(.9);
+  transition-duration: 80ms;
+}
+
+/* ==== C. 按钮 ==== */
+
+/* C8 · hover 抬 1px + 出阴影（禁用态不参与） */
+.btn {
+  transition:
+    transform 160ms cubic-bezier(.22, .61, .36, 1),
+    box-shadow 180ms ease,
+    background-color 150ms ease,
+    opacity 150ms ease;
+}
+
+.btn:not([disabled]):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0,0,0,.10);
+}
+
+/* C9 · active 落地：位移归零 + 0.97，120ms */
+.btn:not([disabled]):active {
+  transform: translateY(0) scale(.97);
+  transition-duration: 120ms;
+}
+
+/* C10 · 主按钮柔光扫过：::after 斜向白带，opacity 峰值 .12，320ms 从左到右 */
+.btn.primary {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn.primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(100deg, rgba(255,255,255,0) 30%, #fff 50%, rgba(255,255,255,0) 70%);
+  opacity: 0;
+  transform: translateX(-100%) skewX(-14deg);
+  transition:
+    transform 320ms cubic-bezier(.22, .61, .36, 1),
+    opacity 120ms linear;
+}
+
+.btn.primary:not([disabled]):hover::after {
+  opacity: .12;
+  transform: translateX(100%) skewX(-14deg);
+}
+
+/* ==== D. 明细行 ==== */
+
+/* D11 · hover：底色 #FAFAFA + 左侧 3px 蓝条 scaleY(0)→1（Dock 运行指示灯） */
+.item,
+.item-row,
+.list-item {
+  position: relative;
+  transition:
+    background-color 160ms ease,
+    transform 220ms cubic-bezier(.34, 1.56, .64, 1);
+}
+
+.item::before,
+.item-row::before,
+.list-item::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 24px;
+  margin-top: -12px;
+  border-radius: 0 3px 3px 0;
+  background: var(--blue);
+  transform: scaleY(0);
+  transform-origin: 50% 50%;
+  pointer-events: none;
+  transition: transform 220ms cubic-bezier(.34, 1.56, .64, 1);
+}
+
+.item:hover,
+.item-row:hover,
+.list-item:hover {
+  background: var(--bg-soft);
+}
+
+.item:hover::before,
+.item-row:hover::before,
+.list-item:hover::before {
+  transform: scaleY(1);
+}
+
+/* D12 · 相邻行推挤 1px，同一把弹簧曲线 */
+.item:hover + .item,
+.item:has(+ .item:hover),
+.item:hover + .item-row,
+.item:has(+ .item-row:hover),
+.item-row:hover + .item-row,
+.item-row:has(+ .item-row:hover) {
+  transform: translateY(1px);
+}
+
+/* ==== E. 底栏 Dock ==== */
+
+/* E14 · 底栏整体 hover：磨砂 16px → 22px，白底 .92 → .84，浮起来 */
+.dock {
+  transition:
+    background-color 260ms ease,
+    backdrop-filter 260ms ease,
+    -webkit-backdrop-filter 260ms ease;
+}
+
+.dock:hover {
+  background: rgba(255, 255, 255, .84);
+  backdrop-filter: saturate(180%) blur(22px);
+  -webkit-backdrop-filter: saturate(180%) blur(22px);
+}
+
+/* E13 · 底栏按钮 hover 抬 1px + 放大 1.06，邻居放大 1.03 */
+.dock .btn,
+.dock-btn {
+  transition:
+    transform 180ms cubic-bezier(.34, 1.56, .64, 1),
+    box-shadow 180ms ease,
+    background-color 150ms ease;
+}
+
+.dock .btn:not([disabled]):hover,
+.dock-btn:not([disabled]):hover {
+  transform: translateY(-1px) scale(1.06);
+  box-shadow: 0 6px 16px rgba(0,0,0,.14);
+}
+
+.dock .btn:not([disabled]):hover + .btn,
+.dock .btn:not([disabled]):hover + .dock-btn,
+.dock .btn:not([disabled]):has(+ .btn:hover),
+.dock .btn:not([disabled]):has(+ .dock-btn:hover) {
+  transform: scale(1.03);
+}
+
+.dock .btn:not([disabled]):active,
+.dock-btn:not([disabled]):active {
+  transform: translateY(0) scale(.97);
+  transition-duration: 120ms;
+}
+
+/* ==== F. 页面级 ==== */
+
+/* F15 · 卡片入场：逐张淡入上移 8px，delay 按 nth-child 每张 +10ms，最多 12 张。
+   只在首帧播：容器渲染过一次后由 app.js 打上 data-ready，之后的重渲染不再有动画（手册 T1）。 */
+.cards:not([data-ready]) > .card {
+  animation: card-in 220ms cubic-bezier(.22, .61, .36, 1) backwards;
+}
+
+.cards > .card:nth-child(1) { animation-delay: 0ms; }
+.cards > .card:nth-child(2) { animation-delay: 10ms; }
+.cards > .card:nth-child(3) { animation-delay: 20ms; }
+.cards > .card:nth-child(4) { animation-delay: 30ms; }
+.cards > .card:nth-child(5) { animation-delay: 40ms; }
+.cards > .card:nth-child(6) { animation-delay: 50ms; }
+.cards > .card:nth-child(7) { animation-delay: 60ms; }
+.cards > .card:nth-child(8) { animation-delay: 70ms; }
+.cards > .card:nth-child(9) { animation-delay: 80ms; }
+.cards > .card:nth-child(10) { animation-delay: 90ms; }
+.cards > .card:nth-child(11) { animation-delay: 100ms; }
+.cards > .card:nth-child(12) { animation-delay: 110ms; }
+
+/* F16 · 骨架屏：原有 background-position 扫光改名 skel-fill 保底，
+   新 shimmer 是叠在 ::after 上的斜向高光，1.4s 无限循环 */
+.skel {
+  position: relative;
+  overflow: hidden;
+  animation: skel-fill 1.4s linear infinite;
+}
+
+.skel::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 55%;
+  pointer-events: none;
+  background: linear-gradient(100deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.75) 50%, rgba(255,255,255,0) 100%);
+  animation: shimmer 1.4s linear infinite;
+}
+
+/* F17 · toast：从底部 12px 淡入，消失反向（opacity 180ms，位移 240ms） */
+.toast {
+  transform: translate(-50%, 12px);
+  transition:
+    opacity 180ms ease,
+    transform 240ms cubic-bezier(.22, .61, .36, 1);
+}
+
+.toast.on {
+  transform: translate(-50%, 0);
+}
+
+/* ==== H. 零散件（品牌标 / 分段控件 / 文字按钮 / 展开全部） ==== */
+
+.brand-mark {
+  transition: transform 280ms cubic-bezier(.34, 1.56, .64, 1);
+}
+
+.brand-mark:hover {
+  transform: rotate(-6deg) scale(1.08);
+}
+
+.seg button {
+  transition:
+    transform 160ms cubic-bezier(.34, 1.56, .64, 1),
+    background-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.seg button:not([disabled]):active {
+  transform: scale(.96);
+}
+
+.linkbtn {
+  transition:
+    background-color 150ms ease,
+    opacity 150ms ease,
+    transform 160ms cubic-bezier(.34, 1.56, .64, 1);
+}
+
+.linkbtn:not([disabled]):hover {
+  transform: translateY(-1px);
+}
+
+.more {
+  transition:
+    background-color 150ms ease,
+    transform 200ms cubic-bezier(.34, 1.56, .64, 1);
+}
+
+.more:hover {
+  background: var(--bg-soft);
+  transform: translateY(-1px);
+}
+
+/* ==== 关键帧 ==== */
+
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes tick-pop {
+  0%   { transform: scale(1); }
+  45%  { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+
+@keyframes shimmer {
+  0%   { transform: translateX(-120%); }
+  100% { transform: translateX(320%); }
+}
+
+/* styles.css 里 .skel 原来用的就名叫 shimmer，这里是同款参数改名保底，避免被上面覆盖 */
+@keyframes skel-fill {
+  0%   { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+
+} /* end @media (prefers-reduced-motion: no-preference) */
+
+/* ==== G. 无障碍：reduce 时只留 opacity，位移全关 ==== */
+
+/* ==========================================================================
+   reduce 分支：轻量反馈版
+   --------------------------------------------------------------------------
+   系统的「动画效果」开关关掉时，浏览器会报 prefers-reduced-motion: reduce。
+   原方案是把所有动效清零，结果是鼠标扫过完全没反应，跟用户要的"活起来"背道而驰。
+   改成：关掉所有弹跳/扫光/骨架动画，只保留 1px 级位移 + 颜色与阴影的变化——
+   这种幅度不会引起前庭不适，但足够让人看见"这里有反馈"。
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+
+  /* 一律去掉弹簧曲线和关键帧动画，只留颜色类过渡 */
+  .card,
+  .card-head,
+  .cat-icon,
+  .item,
+  .item-row,
+  .list-item,
+  .btn,
+  .tick,
+  .brand-mark,
+  .seg button,
+  .linkbtn,
+  .more,
+  .dock,
+  .toast,
+  .cards > .card {
+    animation: none !important;
+    transition-property: box-shadow, border-color, background-color, color, opacity !important;
+    transition-duration: 150ms !important;
+    transition-timing-function: linear !important;
+  }
+
+  /* 卡片：只抬 1px，阴影与边框照常变化 */
+  .card:hover {
+    transform: translateY(-2px) scale(1.01) !important;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .09) !important;
+    border-color: rgba(0, 149, 246, .45) !important;
+  }
+  .card:hover + .card,
+  .card:has(+ .card:hover) {
+    transform: none !important;
+  }
+
+  /* 图标：不旋转，只放大 4% */
+  .card:hover .cat-icon {
+    transform: scale(1.08) !important;
+  }
+
+  /* 明细行：不位移，靠底色和左侧蓝条给反馈（蓝条改为静态显示） */
+  .item:hover,
+  .item:hover + .item,
+  .item:has(+ .item:hover) {
+    transform: none !important;
+  }
+  .item:hover::before {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .item:hover {
+    background-color: #F2F7FD !important;
+  }
+
+  /* 按钮：只浮 1px，不做按压缩放 */
+  .btn:not([disabled]):hover,
+  .dock .btn:hover {
+    transform: translateY(-2px) !important;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .12) !important;
+  }
+  .btn:not([disabled]):active,
+  .dock .btn:active {
+    transform: none !important;
+  }
+
+  /* 勾选圆点：不做弹跳，只变色 */
+  .tick:hover,
+  .tick:active,
+  .tick.on,
+  .tick.part {
+    transform: none !important;
+  }
+
+  /* 装饰性效果全部关掉：扫光、高光、骨架 shimmer */
+  .item::before,
+  .item-row::before,
+  .list-item::before,
+  .btn.primary::after,
+  .skel::after {
+    animation: none !important;
+  }
+  .btn.primary::after,
+  .skel::after {
+    opacity: 0 !important;
+  }
+
+  /* 底栏不做毛玻璃厚度变化 */
+  .dock:hover {
+    backdrop-filter: blur(16px) !important;
+  }
+
+  /* toast 只淡入，不上移 */
+  .toast {
+    transform: translate(-50%, 0) !important;
+    transition: opacity 150ms linear !important;
+  }
+
+  /* 入场动画关掉，避免重渲染时整列闪一下 */
+  .cards > .card {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* ==========================================================================
+   v2 追加：进度条 / 开关 / 折叠箭头 / 详情抽屉 / 结果卡
+   ========================================================================== */
+
+@media (prefers-reduced-motion: no-preference) {
+
+  .scanbar-fill {
+    transition: width 260ms cubic-bezier(.22, .61, .36, 1);
+  }
+
+  .switch {
+    transition: background-color 160ms ease, border-color 160ms ease;
+  }
+
+  .switch-knob {
+    transition:
+      transform 200ms cubic-bezier(.34, 1.56, .64, 1),
+      background-color 160ms ease;
+  }
+
+  .switch.on .switch-knob { transform: translateX(18px); }
+
+  .caret svg {
+    transition: transform 160ms cubic-bezier(.22, .61, .36, 1);
+  }
+
+  .caret.open svg { transform: rotate(90deg); }
+
+  .drawer { animation: drawer-in 240ms cubic-bezier(.22, .61, .36, 1); }
+
+  .drawer-overlay { animation: fade-in 200ms ease; }
+
+  .result-card { animation: card-in 200ms cubic-bezier(.22, .61, .36, 1) both; }
+
+  .item-kids { animation: card-in 160ms ease both; }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  /* 开关的位移是状态本身（开/关），只关过渡，不关位移 */
+  .switch { transition: none !important; }
+  .switch-knob { transition: none !important; }
+  .switch.on .switch-knob { transform: translateX(18px) !important; }
+
+  .caret svg { transition: none !important; }
+  .caret.open svg { transform: rotate(90deg) !important; }
+
+  .scanbar-fill { transition: none !important; }
+
+  .drawer,
+  .drawer-overlay,
+  .result-card,
+  .item-kids {
+    animation: none !important;
+  }
+}
+
+@keyframes drawer-in {
+  from { opacity: .5; transform: translateX(14px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}

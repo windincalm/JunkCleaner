@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>JunkCleaner · 垃圾清理</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="motion.css">
+</head>
+<body>
+
+<div class="offline-banner" id="offline-banner" hidden>
+  <b>离线预览</b>
+  <span>这是 dev/mock.json 里的假数据，一个文件都不会动。真实界面要由 pywebview 启动。</span>
+</div>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 4.2l1.7 4.3 4.3 1.7-4.3 1.7L12 16.2l-1.7-4.3L6 10.2l4.3-1.7L12 4.2z"/>
+          <path d="M17.6 15.4l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2z"/>
+        </svg>
+      </span>
+      <span class="brand-name">JunkCleaner</span>
+    </div>
+    <div class="topbar-actions">
+      <span class="scan-note" id="scan-note">准备中…</span>
+      <button type="button" class="linkbtn" data-act="export" id="btn-export" disabled>导出清单</button>
+      <button type="button" class="btn ghost sm" data-act="rescan" id="btn-rescan" disabled>重新扫描</button>
+    </div>
+  </div>
+</header>
+
+<main class="page">
+
+  <!-- ① 概览：safe_size 大数字 + 三个口径 -->
+  <section class="hero" id="hero" aria-live="polite"></section>
+
+  <!-- ⑦ 扫描进度 / 取消 / 取消后提示 / 扫描错误 -->
+  <section class="scanbox" id="scanbox" aria-live="polite"></section>
+
+  <!-- ①②③⑨ 模式切换 / 全选零风险 / 清空 / 过滤 / 导出 -->
+  <section class="toolbar" id="toolbar">
+    <div class="seg" role="group" aria-label="模式切换">
+      <button type="button" id="mode-simple" data-act="mode" data-mode="simple" aria-pressed="true">简单</button>
+      <button type="button" id="mode-expert" data-act="mode" data-mode="expert" aria-pressed="false">专家</button>
+    </div>
+    <div class="toolbar-right">
+      <button type="button" class="linkbtn" data-act="safe-all" id="btn-safe-all" disabled>帮我勾上全部零风险项</button>
+      <button type="button" class="linkbtn muted" data-act="clear-selection" id="btn-clear" disabled>清空</button>
+    </div>
+  </section>
+
+  <!-- ⑪⑫ 保留窗口 + 直接删除 -->
+  <section class="config" id="config" aria-label="清理方式">
+    <div class="cfg-block">
+      <label class="cfg-label" for="keep-minutes">保留窗口</label>
+      <div class="cfg-input">
+        <input id="keep-minutes" type="number" min="0" max="1440" step="1" value="15" inputmode="numeric" aria-describedby="keep-hint">
+        <span class="cfg-unit">分钟</span>
+      </div>
+      <p class="cfg-hint" id="keep-hint">最近 N 分钟内改过的文件跳过；0 = 不保留</p>
+    </div>
+    <div class="cfg-block cfg-block-switch">
+      <div class="cfg-switch-row">
+        <span class="cfg-label" id="direct-label">直接删除</span>
+        <button type="button" class="switch" id="direct-toggle" role="switch" aria-checked="false" aria-labelledby="direct-label" data-act="toggle-direct">
+          <span class="switch-knob" aria-hidden="true"></span>
+        </button>
+      </div>
+      <p class="cfg-hint" id="direct-hint">关着的时候一律进回收站，能还原；打开后只对 A 级零风险项生效</p>
+    </div>
+  </section>
+
+  <!-- ⑭ 专家模式：真实保护规则 -->
+  <div id="expert"></div>
+
+  <!-- ⑨ 过滤框 -->
+  <div class="filterbar" id="filterbar">
+    <span class="filter-ico" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="10.8" cy="10.8" r="6.4"/><path d="M15.6 15.6l4.2 4.2"/>
+      </svg>
+    </span>
+    <input id="filter" type="search" placeholder="过滤：路径 / 分类名 / 说明" autocomplete="off" aria-label="过滤条目">
+    <button type="button" class="linkbtn muted" id="filter-clear" data-act="filter-clear" hidden>清空</button>
+  </div>
+
+  <div class="sec-head" id="list-head"><h2>分类</h2><span id="list-sub">准备中…</span></div>
+
+  <!-- ⑧ 分类卡 / 空状态 -->
+  <section class="cards" id="cards" aria-label="分类列表"></section>
+
+  <!-- 执行结果：failed 红条 / refused 灰条带原因 -->
+  <section class="results" id="results" aria-live="polite"></section>
+
+  <!-- ⑮ version -->
+  <footer class="page-foot" id="page-foot">
+    <button type="button" class="foot-link" data-act="about" id="about-btn">关于</button>
+    <span class="foot-ver" id="foot-ver">正在读取版本…</span>
+  </footer>
+</main>
+
+<!-- ⑥ 底部固定操作栏 -->
+<footer class="dock" id="dock">
+  <div class="dock-in">
+    <div class="dock-stat" id="dock-stat">
+      <span class="dock-idle" id="dock-idle">还没勾任何东西</span>
+      <span id="dock-sel" hidden>已选 <b id="dock-n">0</b> 项 <span class="dock-slash">/</span> <b id="dock-size">0 B</b></span>
+    </div>
+    <div class="dock-actions">
+      <button type="button" class="btn ghost" id="btn-preview" data-act="preview" disabled>预览</button>
+      <button type="button" class="btn primary" id="btn-clean" data-act="clean" disabled>清理所选</button>
+    </div>
+  </div>
+</footer>
+
+<div id="overlay-root"></div>
+<div id="drawer-root"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="js-error-log" data-count="0" hidden></div>
+
+<noscript>
+  <p style="padding:24px;font-size:14px;color:#8E8E8E">这个界面需要 JavaScript 才能渲染。</p>
+</noscript>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+# ---- 构建产物 ----
+build/
+build2/
+build*.log
+dist/
+dist2/
+packaging/__pycache__/
+*.spec.bak
+
+# ---- 运行期数据（用户自己的清理记录，绝不入库）----
+data/
+*.db
+*.db-journal
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# ---- 扫描/验收产物 ----
+scan-report.json
+*.log
+
+# ---- 开发期截图（含真实路径）----
+shot-*.png
+junkcleaner/web/_shots/
+junkcleaner/web/*.png
+
+# ---- 编辑器/系统 ----
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+
+# ---- ���� ----
+*.bak
+JunkCleanerDbg.spec
+
