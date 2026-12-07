@@ -157,7 +157,7 @@ dist\JunkCleaner\
 
 ### 已知限制
 
-- **0.3.0 的 exe 一定回落 Tk 界面**：pywebview 的 WinForms 后端在冻结环境里解析 `Python.Runtime.Loader.Initialize` 失败，Web 界面起不来。详见 [docs/packaging-issue-0.3.0.md](docs/packaging-issue-0.3.0.md)
+- **下载的 exe 打开是 Tk 界面**：Windows 给下载文件打了 Mark-of-the-Web，.NET 无法解析 `Python.Runtime` 的依赖，Web 后端起不来。解压后跑 `Get-ChildItem <目录> -Recurse -File | Unblock-File` 即可。详见 [docs/packaging-issue-0.3.0.md](docs/packaging-issue-0.3.0.md)
 - 目标机要有 **WebView2 Runtime**（Win11 自带，Win10 可能没有）。缺了自动回落 Tk 界面，功能不变。
 - pythonnet 走 .NET Framework（Win10/11 自带），不需要装 .NET Core。
 - 窗口版是 `--noconsole`：CLI 输出接不回父控制台时写 `%LOCALAPPDATA%\JunkCleaner\data\cli-console.log`，退出码照常返回；异常只进 `webui-error.log`，不弹 PyInstaller 的英文模态框。
