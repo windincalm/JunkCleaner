@@ -1,8 +1,8 @@
-﻿# JunkCleaner 技术手册
+# JunkCleaner 技术手册
 
 > 面向「接下来要继续改这个软件的人或 AI」。读完这份文档，你应该能直接动手改，不用再翻代码猜。
 >
-> 版本 **0.3.0** ｜ 34 个源文件 / 10,694 行 + 12 个测试文件 / 4,896 行（612 项断言）｜ Python 3.13 + WebView2
+> 版本 **0.3.1** ｜ 35 个源文件 / 11,120 行 + 13 个测试文件 / 5,338 行（647 项断言）｜ Python 3.13 + WebView2
 > 上一次大改：2026-12-05（v2 架构整改，见第 3 节）
 
 ---
@@ -38,19 +38,32 @@ python cli.py scan --json scan-report.json
 python cli.py show scan-report.json --simple
 python cli.py clean scan-report.json --ids temp:0001 --dry-run
 
+:: 打包好的 exe（最终用户用法，构建见第 10 节）
+JunkCleaner.exe                     :: 双击起界面
+JunkCleaner.exe scan --json out.json
+JunkCleaner.exe rules
+
 :: 测试（全部可独立跑）
 python tests\test_core.py         :: 36 项，基线，不许改
 python tests\test_probes.py       :: 36 项
-python tests\test_executor.py     :: 109 项
+python tests\test_executor.py     :: 126 项
 python tests\test_tier.py         :: 111 项
-python tests\test_contract.py     :: 114 项
+python tests\test_contract.py     :: 126 项
 python tests\test_tk.py           :: 112 项（会真建一个窗口再 destroy）
+python tests\test_unblock.py      :: 6 项，网络来源标记清理
 python tests\test_hidden_r1_*.py  :: 45 项，第一轮独立审查留下的对抗用例
 python tests\test_hidden_r2_*.py  :: 49 项，第二轮（界面/部署）的对抗用例，真 Chromium + 真 Tk
 python tests\acceptance_matrix.py :: 契约矩阵，形状+语义，退出码 0 才算过
 ```
 
-运行副本：`C:\Users\<user>\AppData\Local\Programs\JunkCleaner\`。
+三种运行形态，别混：
+
+| 形态 | 怎么跑 | 界面 |
+|---|---|---|
+| 源码 | `python JunkCleaner.pyw` | WebView2（依赖已装好的 pywebview） |
+| 安装副本 | `%LOCALAPPDATA%\Programs\JunkCleaner\JunkCleaner.pyw` | 同上 |
+| 打包 exe | `JunkCleaner.exe`（必须和 `_internal\` 同目录） | WebView2，起不来回落 Tk |
+
 开发副本与安装副本是两份拷贝，同步见第 10 节——**改代码只改开发副本**。
 
 ---
@@ -355,16 +368,19 @@ Web 侧的 15 个元素和视觉规范见 `junkcleaner/web/CONTRACT.md`。
 
 ---
 
-## 10. 部署
+## 10. 部署与打包
 
-数据目录已经搬出程序目录：
+### 10.1 数据与程序分家
 
 ```
-程序：%LOCALAPPDATA%\Programs\JunkCleaner\
-数据：%LOCALAPPDATA%\JunkCleaner\data\   ← journal.db、webui-error.log、迁移标记
+程序：%LOCALAPPDATA%\Programs\JunkCleaner\        源码副本
+    或 <任意目录>\JunkCleaner\                    打包产物
+数据：%LOCALAPPDATA%\JunkCleaner\data\           journal.db、webui-error.log、迁移标记
 ```
 
-这条改动带来的连锁好处：同步脚本不用再躲 `journal.db`，从 580 行降回 150 行。
+数据目录不在程序目录里，所以程序目录可以整个只读、可以整个替换，同步脚本也不用再躲 `journal.db`——它从 652 行降到了 150 行。
+
+### 10.2 源码副本：同步到安装目录
 
 ```powershell
 # 默认 dry-run，只打印计划
@@ -373,9 +389,46 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\sync-to-install.ps
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\sync-to-install.ps1 -Force
 ```
 
-脚本行为：白名单逐文件复制（35 个文件）→ 复制前 `compileall` 语法检查 → 复制后逐文件 SHA256 比对 → 不一致退 5。不删任何东西，没有 `/MIR`，没有 `/PURGE`。
+白名单逐文件复制（35 个文件）→ 复制前 `compileall` 语法检查 → 复制后逐文件 SHA256 比对 → 不一致退 5。不删任何东西，没有 `/MIR`、没有 `/PURGE`。
 
-排除：`__pycache__`、`data/`、`tests/`、`docs/`、`junkcleaner/dev/`、`junkcleaner/web/_shots/`、`web/` 根目录下的预览 PNG。
+排除：`__pycache__`、`data/`、`tests/`、`docs/`、`junkcleaner/dev/`、`junkcleaner/web/_shots/`、`web/` 根下的预览 PNG。
+
+### 10.3 打包成 exe
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-exe.ps1 -OneDir
+```
+
+流程：清 `build\pyinstaller-*` → `compileall`（pyc 写 `build\pycache`）→ PyInstaller → 产物落 `dist\JunkCleaner\` → 打印体积与 SHA256。
+
+产物结构（**onedir，不是单文件**）：
+
+```
+dist\JunkCleaner\
+├─ JunkCleaner.exe        11.1 MB
+└─ _internal\             约 80 MB，运行库 + 前端 + pythonnet
+   ├─ junkcleaner\web\    index.html / app.js / styles.css / motion.css
+   ├─ pythonnet\runtime\  Python.Runtime.dll
+   └─ webview\lib\        WebView2Loader.dll
+```
+
+**`_internal` 必须和 exe 待在一起**，不能只拷 exe。
+
+为什么不是单文件：onefile 每次启动要把 43 MB 解到 `%TEMP%`，在部分机器上建临时目录直接失败（`Could not create temporary directory!`），而且失败发生在我们的代码之前，兜底兜不住。onedir 不解包，冷启动 0.74 秒到窗口。
+
+### 10.4 下载来的包有个坑：Mark-of-the-Web
+
+浏览器下载的 zip，里面**每个文件**都会带 `Zone.Identifier` 标记。解压后标记跟着走，.NET 会把 `Python.Runtime.dll` 当成"来自 Internet 的程序集"，它依赖的 `netstandard` 解析不到 → WebView2 起不来 → 回落 Tk。
+
+0.3.1 起程序启动时自己清（`paths.strip_mark_of_the_web()`，2 秒预算，删不掉也不拦启动）。手动排查：
+
+```powershell
+Get-ChildItem "<目录>" -Recurse -File | ForEach-Object { Get-Item $_.FullName -Stream * } |
+  Where-Object Stream -eq 'Zone.Identifier'      # 有输出就是带标记
+Get-ChildItem "<目录>" -Recurse -File | Unblock-File   # 手动清除
+```
+
+完整排查记录：`docs/packaging-issue-0.3.0.md`。
 
 ---
 
@@ -383,15 +436,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\sync-to-install.ps
 
 | # | 问题 | 影响 | 建议 |
 |---|---|---|---|
-| T1 | 指向 junction 的目标会被整条筛掉 | 本机 `%LOCALAPPDATA%\pip` 是 junction，pip 缓存不再列出 | 要清就走"解析真实路径再声明根"，但得先证明链接不会穿到别处 |
-| T2 | 离线预览的保护规则是 JS 快照 | whitelist 改了，快照不会跟着变 | 快照改由构建时生成，或干脆离线只显示"需连接后端" |
+| T1 | 指向 junction 的目标要显式写 `resolve=True` 才会被收 | 忘了写就被 `target_ok()` 筛掉，界面里凭空少一类（本机 pip 缓存踩过） | 新增这类目标时顺手标上；`validate()` 会报出来 |
+| T2 | 离线预览的保护规则是快照 | whitelist 改了要重跑 `tools/gen_mock_rules.py` | 已有测试盯着漂移，跑脚本即可 |
 | T3 | `logs` 超 20 个就整目录进回收站 | 粒度粗，但可还原 | 可接受 |
 | T4 | `bigfiles` 只扫非白名单目录 | Documents/Desktop 里的大文件看不到 | 要看得加"仅报告"探针类型，不能靠放宽白名单 |
-| T5 | `IFileOperation` 默认关 | 长路径批量删除仍是 SHFileOperation | 开关已实现并测过，要用得先解决"批量只回一个 HRESULT"的定位问题 |
+| T5 | `IFileOperation` 默认关 | 长路径批量删除仍是 SHFileOperation | 决策记录在 `recycle.py` 顶部；`cli.py clean --io` 可显式启用 |
 | T6 | Tk 专家模式的级别文案少了中点（「A 安全缓存」vs「A · 安全缓存」） | 纯观感 | 要补就在 catalog 层加展示格式 |
 | T7 | `mock.json` 与真实结构一致但内容是编的 | 离线预览数字对不上真机 | 只用于调试，别当数据源 |
-| T8 | 没有签名、没有安装包 | 分发会被杀软误报 | PyInstaller + pywebview hook，注意 pythonnet 的 coreclr 路径 |
+| T8 | 没有代码签名、没有安装包 | 分发会被 SmartScreen 拦一下（未签名）；安装包推迟到下一版本 | Inno Setup 出一条 `setup.exe`，能建快捷方式、写卸载项 |
 | T9 | 测试会把 fixture 送进真实回收站 | 反复跑会累积条目 | 可接受；想要干净就给测试加 `--no-recycle` 开关 |
+| T10 | 单文件 exe 不可用 | onefile 解包到 `%TEMP%` 会在部分机器上失败，且失败早于我们的代码 | 保持 onedir；真要单文件得换自解压方案 |
 
 ---
 
@@ -413,15 +467,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\sync-to-install.ps
 |---|---:|---|
 | `test_core.py` | 36 | 基线：工具函数、白名单、precheck、fixture 真删、选择模型、人话分档 |
 | `test_probes.py` | 36 | Target 表、roots 派生、阈值、聚合、取消、validate |
-| `test_executor.py` | 109 | 分账、覆盖裁剪、TOO_LONG、RECENT、CHANGED、T6、junction、审计失败、fixture 真删 |
+| `test_executor.py` | 126 | 分账、覆盖裁剪、TOO_LONG、RECENT、CHANGED、T6、junction、审计失败、线程本地 codes、fixture 真删 |
 | `test_tier.py` | 111 | catalog 12 行、tier 公式、版本号、selectable |
-| `test_contract.py` | 114 | api 十方法、字段形状、错误码、reveal 边界、export 落盘、会话 |
+| `test_contract.py` | 126 | api 十方法、字段形状、错误码、reveal 边界、export 落盘、会话、SCANNING 闸门 |
 | `test_tk.py` | 112 | 控件存在、空态禁用、假报告渲染、体积去重、建库失败不卡死、生命周期 |
+| `test_unblock.py` | 6 | 网络来源标记：写入、清除、文件仍在、重复调用安全、目录不存在不抛 |
 | `test_hidden_r1_*.py` | 45 | 第一轮审查写的对抗用例：junction 越界、父子重复计数、审计失败、保留窗口、CLI 退出码 |
 | `test_hidden_r2_*.py` | 49 | 第二轮审查：真 Chromium 跑 XSS/确认链/预览参数对齐，真 Tk 跑体积口径/建库失败 |
 | `acceptance_matrix.py` | — | 契约矩阵：方法表 / 字段 / protect_code |
 
-改完必做：`compileall` → 上面十一个测试 → `acceptance_matrix` → 起一次窗口（Web 和 Tk 各一次）。
+改完必做：`compileall` → 上面十二个测试 → `acceptance_matrix` → 起一次窗口（Web 和 Tk 各一次）。改了打包相关的，再加一次：解压 `dist\JunkCleaner` 双击确认界面是 WebView2。
 
 ---
 
@@ -439,6 +494,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\sync-to-install.ps
 | DPI 缩放 | 布局溢出，底部按钮被挤出窗口 | 启动时 `SetProcessDpiAwarenessContext(-4)`，布局用 grid 不用 pack |
 | 图标放项目目录 | 桌面显示白纸图标 | 图标必须放 `%LOCALAPPDATA%\JunkCleaner\` |
 | PowerShell 5.1 中文 | `.ps1` 里的中文按 GBK 解码报语法错 | 脚本存 UTF-8 **带 BOM** |
+| 下载的 exe 打开是旧界面 | `Zone.Identifier` 让 .NET 把 `Python.Runtime.dll` 当 Internet 程序集，依赖解析失败，WebView2 起不来 | 0.3.1 起启动时自动清；手动排查见 `docs/packaging-issue-0.3.0.md` |
+| 单文件 exe 起不来 | `Could not create temporary directory!`，失败早于我们的代码，兜底兜不住 | 用 onedir；别在 `%TEMP%` 上赌 |
+| 版本号两处 | exe 属性还是旧号，因为 `packaging/version_info.txt` 是第二个来源 | 改版本要同时改 `__init__.py` 和 `version_info.txt` |
 
 ---
 
