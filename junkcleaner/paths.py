@@ -84,3 +84,39 @@ def ensure_data_dir() -> str:
             # 迁移失败不阻塞启动，journal 会在新位置重新建库
             pass
     return DATA_DIR
+
+
+# ---------------------------------------------------------------- 网络来源标记
+
+ZONE_STREAM = ":Zone.Identifier"
+
+
+def strip_mark_of_the_web(root: str = "", budget_seconds: float = 2.0) -> int:
+    """删掉程序目录里的「来自 Internet」标记（Zone.Identifier）。
+
+    为什么要在启动时做：浏览器下载的 zip，里面每个文件都带这个标记，解压后跟着走。
+    .NET 一看 `Python.Runtime.dll` 是"来自 Internet 的程序集"，就把它归到受限区域加载，
+    解析不到它依赖的 netstandard，WebView2 后端起不来，程序只能回落 Tk。
+    实测：同一份 exe，带标记回落 Tk，Unblock-File 之后立刻正常。
+
+    这活儿本来该让用户手动做（右键 → 解除锁定），但十个人里九个不会。
+    删的是自己目录里自己文件的附加流，不碰内容，进程内可做。
+
+    返回删掉的标记个数；失败一律吞掉（这不是关键路径，删不掉也不能拦启动）。
+    """
+    import time
+
+    base = root or APP_ROOT
+    removed = 0
+    deadline = time.monotonic() + max(0.2, budget_seconds)
+    for dirpath, _dirnames, filenames in os.walk(base):
+        for name in filenames:
+            if time.monotonic() > deadline:
+                return removed
+            target = os.path.join(dirpath, name) + ZONE_STREAM
+            try:
+                os.remove(target)
+                removed += 1
+            except OSError:
+                continue
+    return removed

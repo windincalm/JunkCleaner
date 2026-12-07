@@ -160,6 +160,15 @@ def _ensure_data_dir() -> None:
 def _run_gui() -> None:
     """无参数时的正常启动：建数据目录 → 自检前端 → Web UI，失败回落 Tk。"""
     _ensure_data_dir()
+    # 从浏览器下载的 zip 解压出来，每个文件都带「来自 Internet」标记。
+    # .NET 见到标记会把 Python.Runtime.dll 当受限程序集，依赖解析不到 → WebView2 起不来。
+    # 这里先清一遍，用户就不用记着"右键解除锁定"这一步。
+    try:
+        removed = paths.strip_mark_of_the_web()
+        if removed:
+            _say(f"[JunkCleaner] 已清除 {removed} 个网络来源标记")
+    except Exception:
+        pass
     # 自检：前端没打进包时，WebView2 只会给一片白。这里先确认 index.html 在，
     # 不在就记日志、说清楚原因，然后走 Tk，不把空窗口摆给用户。
     web_ready = True
